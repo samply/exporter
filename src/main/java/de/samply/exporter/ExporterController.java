@@ -26,6 +26,7 @@ import de.samply.template.graph.factory.ConverterTemplateGraphFactoryManager;
 import de.samply.template.token.TokenContext;
 import de.samply.utils.EnvironmentUtils;
 import de.samply.utils.ProjectVersion;
+import de.samply.utils.QueryContextUtils;
 import de.samply.zip.Zipper;
 import de.samply.zip.ZipperException;
 import io.swagger.v3.oas.annotations.Operation;
@@ -124,6 +125,9 @@ public class ExporterController {
         String sQuery = requestParameters.get(ExporterConst.QUERY);
         if (sQuery == null) {
             return ResponseEntity.badRequest().body("Query not set");
+        }
+        if (!QueryContextUtils.isValidContext(tempQuery.getContext())) {
+            return ResponseEntity.badRequest().body(ExporterConst.ERROR_MESSAGE_INVALID_QUERY_CONTEXT);
         }
         tempQuery.setQuery(sQuery);
         Long queryId = exporterDbService.saveQueryAndGetQueryId(tempQuery);
@@ -370,7 +374,7 @@ public class ExporterController {
         Long queryExecutionId = exporterDbService.saveQueryExecutionAndGetExecutionId(
                 createQueryExecution(exporterCoreParameters));
         final ExporterCoreParameters tempExporterCoreParameters = exporterCoreParameters;
-        new Thread(() -> generateFiles(tempExporterCoreParameters, queryExecutionId, createNewTokenContext(requestParameters, queryExecutionId))).start();
+        new Thread(() -> generateFiles(tempExporterCoreParameters, queryExecutionId, requestParameters)).start();
         try {
             return ResponseEntity.ok()
                     .body(createRequestResponseEntity(httpServletRequest, queryExecutionId, isInternalRequest));
@@ -404,8 +408,9 @@ public class ExporterController {
     }
 
 
-    private void generateFiles(ExporterCoreParameters exporterCoreParameters, Long queryExecutionId, TokenContext tokenContext) {
+    private void generateFiles(ExporterCoreParameters exporterCoreParameters, Long queryExecutionId, Map<String, String> requestParameters) {
         try {
+            TokenContext tokenContext = createNewTokenContext(requestParameters, queryExecutionId);
             exporterCore.retrieveQuery(exporterCoreParameters, tokenContext).subscribe(
                     path -> exporterDbService.saveQueryExecutionFile(
                             createQueryExecutionFile(queryExecutionId, ((Path) path).toString())),
@@ -414,7 +419,7 @@ public class ExporterController {
                         exporterDbService.setQueryExecutionAsOk(queryExecutionId);
                         BufferedLoggerFactory.clearBuffer();
                     });
-        } catch (ExporterCoreException e) {
+        } catch (Exception e) {
             setQueryExecutionAsError(queryExecutionId, e);
         }
     }
@@ -782,6 +787,7 @@ public class ExporterController {
     @Operation(summary = "Update Query", description = "Updates an existing query based on the provided parameters.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "OK - Successfully updated the query"),
+            @ApiResponse(responseCode = "400", description = "Bad Request - " + ExporterConst.ERROR_MESSAGE_INVALID_QUERY_CONTEXT),
             @ApiResponse(responseCode = "404", description = "Not Found - Query not found")
     })
     public ResponseEntity<String> updateQuery(
@@ -813,6 +819,9 @@ public class ExporterController {
         }
         Map<String, String> requestParameters = RequestMapper.fetchKeyValues(httpServletRequest, fetchCallingMethod());
         Query tempQuery = new ParametersBuilder(requestParameters).buildQuery();
+        if (!QueryContextUtils.isValidContext(tempQuery.getContext())) {
+            return ResponseEntity.badRequest().body(ExporterConst.ERROR_MESSAGE_INVALID_QUERY_CONTEXT);
+        }
         Query currentQuery = optionalQuery.get();
         mergeQueries(currentQuery, tempQuery);
         exporterDbService.saveQueryAndGetQueryId(currentQuery);
