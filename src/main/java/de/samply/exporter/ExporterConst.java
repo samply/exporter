@@ -247,6 +247,7 @@ public class ExporterConst {
     public final static String FHIR_SEARCH_LIST_PARAMETER = "_list";
     public final static String DEFAULT_GRAPH_FORMAT = "JSON";
     public final static String ERROR_MESSAGE_INTERRUPTED_QUERY_EXECUTION = "Query execution interrupted abruptly";
+    public final static String ERROR_MESSAGE_INVALID_QUERY_CONTEXT = "Query context is not valid Base64";
     public final static String QUERY_CONTEXT_SEPARATOR = ";";
     public final static String QUERY_CONTEXT_EQUAL = "=";
     public final static String FHIR_SEARCH_PATH_ROOT = "ROOT";

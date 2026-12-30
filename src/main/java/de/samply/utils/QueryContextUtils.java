@@ -9,6 +9,15 @@ import java.util.Map;
 
 public class QueryContextUtils {
 
+    public static boolean isValidContext(String queryContext) {
+        try {
+            Base64Utils.decode(queryContext);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
     public static Map<String, String> fetchKeyValuesFromContext(Query query) {
         return (query != null) ? fetchKeyValuesFromContext(query.getContext()) : new HashMap<>();
     }

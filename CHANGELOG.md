@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - Default values for webclient
 - Default timeout values for fhir client
 
+### Fixed
+- Export stays as running forever if the query context is not valid Base64 or an unexpected error occurs
+
 ## [1.1.0 - 2025-04-10]
 ### Added
 - Java Opts

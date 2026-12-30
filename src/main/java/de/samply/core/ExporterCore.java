@@ -6,10 +6,12 @@ import de.samply.converter.Converter;
 import de.samply.converter.ConverterManager;
 import de.samply.db.crud.ExporterDbService;
 import de.samply.db.model.Query;
+import de.samply.exporter.ExporterConst;
 import de.samply.template.ConverterTemplate;
 import de.samply.template.ConverterTemplateManager;
 import de.samply.template.token.TokenContext;
 import de.samply.utils.Base64Utils;
+import de.samply.utils.QueryContextUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -70,14 +72,18 @@ public class ExporterCore {
             Optional<Query> queryOptional = exporterDbService.fetchQuery(exporterParameters.queryId());
             if (queryOptional.isEmpty()) {
                 errors.addError("Query " + exporterParameters.queryId() + " not found");
+            } else if (!QueryContextUtils.isValidContext(queryOptional.get().getContext())) {
+                errors.addError(ExporterConst.ERROR_MESSAGE_INVALID_QUERY_CONTEXT);
             } else {
                 query = queryOptional.get();
             }
         } else {
-            if (exporterParameters.query() != null) {
-                query = createNewQuery(exporterParameters);
-            } else {
+            if (exporterParameters.query() == null) {
                 errors.addError("Query not defined");
+            } else if (!QueryContextUtils.isValidContext(exporterParameters.queryContext())) {
+                errors.addError(ExporterConst.ERROR_MESSAGE_INVALID_QUERY_CONTEXT);
+            } else {
+                query = createNewQuery(exporterParameters);
             }
         }
         return query;
@@ -151,7 +157,7 @@ public class ExporterCore {
 
     private Converter checkParametersAndFetchConverter(ExporterParameters exporterParameters,
                                                        Query query, ConverterTemplate template, Errors errors) {
-        Optional<Converter> converter = null;
+        Optional<Converter> converter = Optional.empty();
         if (query != null && query.getFormat() != null && exporterParameters.outputFormat() != null
                 && template != null) {
             converter = converterManager.getBestMatchConverter(query.getFormat(),
@@ -165,7 +171,7 @@ public class ExporterCore {
         } else {
             errors.addError("No converter could be found");
         }
-        return converter.get();
+        return converter.orElse(null);
     }
 
     public <I, O> Flux<O> retrieve(Flux<I> inputFlux, Converter<I, O> converter, ConverterTemplate converterTemplate, TokenContext tokenContext) {
